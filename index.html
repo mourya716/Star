@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Luca’s Magical Sky</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@400;700&display=swap');
+body {
+  margin:0; padding:0; min-height:100vh; background:#101734;
+  color:#fff; font-family:'Quicksand',sans-serif; overflow-x:hidden;
+}
+h1 {text-align:center;font-size:2.1em;color:#ffeab6;margin:31px 0 21px 0;letter-spacing:.5px;}
+.section {max-width:480px;margin:30px auto 34px auto;padding:24px 19px 29px 19px;background:rgba(255,255,255,0.07);border-radius:24px;box-shadow:0 3px 28px #9626bd2c;}
+label, input, textarea {font-family:'Quicksand',sans-serif;}
+input, textarea {font-size:1.1em;}
+button {
+  padding:12px 28px;border:none;background:linear-gradient(90deg,#ffe6f2 20%,#e1ffd7 90%);
+  border-radius:11px;font-weight:700;cursor:pointer;font-size:1.08em;letter-spacing:.6px;color:#a33294;
+  box-shadow:0 2px 13px #fff6c7cc;transition:.18s;
+}
+button:hover {background:#ffe19d;color:#e155b7;}
+#star-canvas {background:radial-gradient(circle at 50% 56%,#292a4a 40%,#101734 100%);display:block;width:100%;height:320px;border-radius:17px;}
+#star-form {margin:18px 0 8px 0;text-align:center;}
+#star-wish {padding:7px 13px; border-radius:10px; border:none;width:65%;max-width:170px; font-size:1em};
+.star-tip {margin-top:12px;color:#ffc5fa;font-size:1.05em;}
+.wishpop {background:rgba(185,159,255,0.98);color:#5733a1;position:fixed;left:50%;top:11%;transform:translate(-50%,0);padding:30px 20px;border-radius:22px;box-shadow:0 2px 17px #8453e788;font-size:1.13em;font-weight:700;min-width:210px;z-index:80;animation:fadein .2s;display:none;text-align:center;}
+@keyframes fadein {0%{opacity:0;transform:translate(-50%,-45px);}100%{opacity:1;transform:translate(-50%,0);}}
+/* Adventure section */
+.adventure-story {margin:13px 0 0 0;text-align:center;font-size:1.18em;line-height:1.7;}
+.adv-choice-btn {padding:9px 21px;margin:6px 11px 2px 11px;font-size:1em;border-radius:10px;border:none;background:#e6daff;color:#6544b8;font-weight:700;cursor:pointer;transition:.15s;}
+.adv-choice-btn:hover {background:#ffe2f5;color:#cd2b84;}
+.adv-result {margin:19px 0 0 0; color:#ffdfb1;font-size:1.14em;font-weight:700;}
+/* Mood care */
+#mood-picker {display:flex;gap:8px;justify-content:center;margin:17px 0;}
+.mood-btn {
+  width:56px;height:56px;border-radius:50%;border:none;background:#26305c;color:#ffeab6;
+  font-size:2.1em;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:.16s;
+  box-shadow:0 1.5px 10px #83e5e07d;
+}
+.mood-btn.selected {border:2.5px solid #ffe083;background:#2c224b;}
+#mood-response {text-align:center;min-height:33px;margin:22px auto 0 auto;font-size:1.13em;}
+/* Extras for stars/canvas */
+canvas {touch-action:manipulation;}
+</style>
+</head>
+<body>
+<h1>⭐ Wish Upon a Star Portal ⭐</h1>
+
+<div class="section">
+  <canvas id="star-canvas" width="420" height="320"></canvas>
+  <form id="star-form" autocomplete="off" onsubmit="addWish(event)">
+    <input id="star-wish" maxlength="70" placeholder="Type a wish or a dream…" required>
+    <button>Add Star</button>
+  </form>
+  <div class="star-tip">Tap a star in the sky to read your wish! 🌠</div>
+</div>
+
+<h1>✨ Choose Your Adventure! ✨</h1>
+<div class="section" id="adventure-block">
+  <div class="adventure-story" id="adv-text">
+    Luca awakes in a sunny enchanted forest. <br>
+    Suddenly, two magical paths appear…
+  </div>
+  <div style="text-align:center;margin:25px auto 8px auto;" id="adv-choices">
+    <button class="adv-choice-btn" onclick="chooseAdv(1)">🌸 Cross the flower bridge</button>
+    <button class="adv-choice-btn" onclick="chooseAdv(2)">🌌 Climb the sparkling tower</button>
+  </div>
+  <div class="adv-result" id="adv-result"></div>
+</div>
+
+<h1>🌙 Mood Care Magic Mirror 🌙</h1>
+<div class="section">
+  <div id="mood-picker">
+    <button class="mood-btn" title="Happy" onclick="pickMood('happy')">😊</button>
+    <button class="mood-btn" title="Sad" onclick="pickMood('sad')">😢</button>
+    <button class="mood-btn" title="Stressed" onclick="pickMood('stressed')">😰</button>
+    <button class="mood-btn" title="Tired" onclick="pickMood('tired')">🥱</button>
+    <button class="mood-btn" title="Excited" onclick="pickMood('excited')">🤩</button>
+    <button class="mood-btn" title="Loved" onclick="pickMood('loved')">🥰</button>
+  </div>
+  <div id="mood-response"></div>
+</div>
+
+<!-- Wish Popup Modal -->
+<div id="wish-popup" class="wishpop"></div>
+
+<script>
+// WISH UPON A STAR
+let wishes = JSON.parse(localStorage.getItem("lucaWishes") || "[]");
+let wishStars = [];
+const canvas = document.getElementById('star-canvas');
+const ctx = canvas.getContext("2d");
+function drawStars(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  wishStars = wishes.map((wish, i) => {
+    let x = (canvas.width-50)*Math.random()+25, y = (canvas.height-50)*Math.random()+20, r = 15+6*Math.random();
+    return {x,y,r,index:i};
+  });
+  wishStars.forEach(drawStar);
+}
+function drawStar(s){
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(s.x, s.y, s.r, 0, 2*Math.PI, false);
+  ctx.fillStyle = `rgba(255,255,210,0.95)`;
+  ctx.shadowColor = "#ffeab6";
+  ctx.shadowBlur = 18;
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(s.x, s.y, s.r-7, 0, 2*Math.PI, false);
+  ctx.fillStyle = "#ffeab678";
+  ctx.fill();
+  ctx.restore();
+}
+drawStars();
+
+canvas.addEventListener('click', function(e){
+  let rect = canvas.getBoundingClientRect();
+  let x = e.clientX - rect.left, y = e.clientY - rect.top;
+  for(let s of wishStars){
+    let dx = x-s.x, dy = y-s.y;
+    if(dx*dx+dy*dy < (s.r+2)*(s.r+2)){
+      showWish(s.index);
+      break;
+    }
+  }
+});
+function addWish(e){
+  e.preventDefault();
+  let wish = document.getElementById('star-wish').value.trim();
+  if(wish.length>0 && wishes.length<30){
+    wishes.push(wish);
+    localStorage.setItem("lucaWishes", JSON.stringify(wishes));
+    drawStars();
+    document.getElementById('star-wish').value = "";
+    popup(`Your wish is now shining in the sky! ✨`);
+  } else if (wishes.length>=30){
+    popup("Space full of stars. Tap some to revisit your magic!");
+  }
+}
+// Show wish in sweet popup (with optional secret reply by you)
+const secretReplies = [
+  "No matter the wish, I'll help you make it true.",
+  "This star knows you're braver than you think.",
+  "Someday, you’ll read this and smile—our magic keeps growing!",
+  "Remember: You are LOVED, beyond every sky.",
+  "We'll make this wish our reality soon!"
+];
+function showWish(i){
+  let reply = secretReplies[i%secretReplies.length];
+  popup(`<div><b>Your wish:</b><br>${wishes[i]}</div><div style="margin-top:15px;color:#burple;font-size:1.1em;">${reply}</div>`);
+}
+// Nice popup
+function popup(msg){
+  let div = document.getElementById('wish-popup');
+  div.innerHTML = msg;
+  div.style.display = "block";
+  setTimeout(()=>{div.style.display="none";},3400);
+}
+
+// CHOOSE YOUR ADVENTURE
+const adventures = [
+  {id:0, text:"Luca awakes in a sunny enchanted forest. Suddenly, two magical paths appear…"},
+  {id:1, text:"She crosses the bridge, surrounded by singing flowers and gentle pink clouds. On the other side, a secret garden blooms—her name written in petals! 🌸", result:"‘Your gentleness makes even flowers sing, Luca!’"},
+  {id:2, text:"She climbs the sparkling tower, discovering a breathtaking view that stretches to forever. There, the clouds part and a single star drops into her hand. 🌟", result:"‘You always reach new heights, my brave girl!’"}
+];
+function chooseAdv(choice){
+  let adv = adventures[choice];
+  document.getElementById('adv-text').innerHTML = adv.text;
+  document.getElementById('adv-choices').style.display = "none";
+  document.getElementById('adv-result').innerText = adv.result;
+  setTimeout(()=>resetAdv(), 5000);
+}
+function resetAdv(){
+  document.getElementById('adv-text').innerHTML = adventures[0].text;
+  document.getElementById('adv-choices').style.display = "block";
+  document.getElementById('adv-result').innerText = "";
+}
+
+// MOOD CARE ANIMATION & MESSAGE
+const moodReplies = {
+  happy:"Keep spreading those sparkles! The world shines brighter when you do. 🌈",
+  sad:"It's okay to be sad. Wrap yourself in comfort and remember, you're never truly alone. Sending a gentle virtual hug 🫂",
+  stressed:"Take a deep breath and let stress float away—I'm so proud of you for all you carry. Here's a shower of gentle stardust. ✨",
+  tired:"Time for rest, dreamy princess. Recharge those wings! ☁️💤",
+  excited:"Your excitement is contagious! Let's go chase those dreams! 🚀",
+  loved:"You ARE loved—by me, the stars, and the universe. Never forget! 💞"
+};
+function pickMood(mood){
+  document.querySelectorAll('.mood-btn').forEach(btn=>btn.classList.remove('selected'));
+  let moodBtns = document.querySelectorAll('.mood-btn');
+  let order = ["happy","sad","stressed","tired","excited","loved"];
+  moodBtns[order.indexOf(mood)].classList.add('selected');
+  let msg = moodReplies[mood] || "";
+  document.getElementById('mood-response').innerText = msg;
+  animateMood(mood);
+}
+function animateMood(mood){
+  // Based on mood, play animation (simple stars, clouds, rainbow, etc)
+  let canvas = document.getElementById('star-canvas');
+  let anim;
+  switch(mood){
+    case "happy":
+      anim = setInterval(()=>drawMagicStar(canvas),120);
+      setTimeout(()=>clearInterval(anim),1200);
+      break;
+    case "sad":
+      rainCloud(canvas);
+      break;
+    case "stressed":
+      glitterBurst(canvas);
+      break;
+    case "tired":
+      floatingZ(canvas);
+      break;
+    case "excited":
+      rainbowArch(canvas);
+      break;
+    case "loved":
+      heartPulse(canvas);
+      break;
+  }
+}
+function drawMagicStar(canv){
+  let ctx=canv.getContext("2d");
+  let x=50+Math.random()*(canv.width-100),y=40+Math.random()*(canv.height-80),r=9+6*Math.random();
+  ctx.save();
+  ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fillStyle="#ffeab6cc";ctx.shadowBlur=16;ctx.shadowColor="#ffeab6";
+  ctx.fill();ctx.restore();
+}
+function glitterBurst(canv){
+  let ctx=canv.getContext("2d");
+  for(let i=0;i<20;i++){
+    let x=canv.width/2 + Math.cos(i)*48, y=canv.height/2 + Math.sin(i)*48, r=8+2*Math.random();
+    ctx.save();ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fillStyle="#c4ffe2";ctx.shadowBlur=10;ctx.shadowColor="#8affb7";ctx.fill();ctx.restore();
+  }
+  setTimeout(()=>drawStars(),900);
+}
+function rainCloud(canv){
+  let ctx=canv.getContext("2d");
+  // lil cloud
+  ctx.save();
+  ctx.fillStyle="#bcd0ff";ctx.beginPath();ctx.arc(canv.width/2,70,31,0,2*Math.PI);ctx.fill();
+  // rain
+  for(let i=0;i<10;i++){
+    let rx=canv.width/2-23+i*5,ry=104+8*Math.random();
+    ctx.beginPath();ctx.arc(rx,ry,2.5,0,2*Math.PI);ctx.fillStyle="#69c6ff";ctx.fill();
+  }
+  ctx.restore();
+  setTimeout(()=>drawStars(),900);
+}
+function floatingZ(canv){ // Sleep Z
+  let ctx=canv.getContext("2d");
+  ctx.save();ctx.font="24px Quicksand";ctx.globalAlpha=0.7;
+  for(let i=0;i<3;i++){
+    ctx.fillText("Z",40+65*i,70+22*i);
+  }
+  ctx.restore();
+  setTimeout(()=>drawStars(),900);
+}
+function rainbowArch(canv){
+  let ctx=canv.getContext("2d");
+  let x=canv.width/2, y=canv.height/2+44, r=62;
+  let colors = ["#ffe03c","#ffaf36","#ff63f7","#5afaf6","#abf767"];
+  for(let j=0;j<colors.length;j++){
+    ctx.beginPath();
+    ctx.arc(x,y,r-j*7,Math.PI,2*Math.PI);
+    ctx.strokeStyle=colors[j];
+    ctx.lineWidth=6;ctx.stroke();
+  }
+  setTimeout(()=>drawStars(),900);
+}
+function heartPulse(canv){
+  let ctx=canv.getContext("2d");
+  ctx.save();ctx.fillStyle="#fe88bb88";
+  let x=canv.width/2, y=canv.height/2-10;
+  ctx.beginPath();
+  ctx.moveTo(x,y);
+  ctx.bezierCurveTo(x+24,y-36,x+70,y+24,x,y+56);
+  ctx.bezierCurveTo(x-70,y+24,x-24,y-36,x,y);
+  ctx.fill();ctx.restore();
+  setTimeout(()=>drawStars(),900);
+}
+// --- INIT ---
+window.onload = () => {
+  drawStars();
+};
+</script>
+</body>
+</html>
